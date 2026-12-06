@@ -6,6 +6,7 @@ namespace Mnk.App.Services.Plotting;
 public static class PlotDataBuilder
 {
     public const int CurveSampleCount = 1001;
+    private const double ExtrapolationFraction = 0.1;
 
     public static PlotData Build(PlotSnapshot snapshot)
     {
@@ -57,6 +58,12 @@ public static class PlotDataBuilder
         {
             return [min];
         }
+
+        double padding = max * ExtrapolationFraction - min * ExtrapolationFraction;
+        double extendedMin = min - padding;
+        double extendedMax = max + padding;
+        min = double.IsFinite(extendedMin) ? extendedMin : min;
+        max = double.IsFinite(extendedMax) ? extendedMax : max;
 
         var x = new double[CurveSampleCount];
         x[0] = min;

@@ -22,7 +22,6 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private readonly Func<PointGenerationOptions?>? requestGeneration;
     private readonly Func<bool>? confirmReplacement;
     private readonly RelayCommand calculateCommand;
-    private readonly RelayCommand addPointCommand;
     private readonly RelayCommand deletePointCommand;
     private readonly RelayCommand importExcelCommand;
     private readonly RelayCommand importGoogleSheetsCommand;
@@ -45,11 +44,11 @@ public sealed class MainViewModel : INotifyPropertyChanged
         this.commitPointEdit = commitPointEdit;
         this.requestGeneration = requestGeneration;
         this.confirmReplacement = confirmReplacement;
+        rowItems.Add(CreateRow(points.Rows[0], 0));
         Rows = new ReadOnlyObservableCollection<PointRowViewModel>(rowItems);
 
         calculateCommand = new RelayCommand(async () => await CalculateAsync(), () => !IsCalculating);
-        addPointCommand = new RelayCommand(AddPoint, () => rowItems.Count < DataLimits.MaxPointCount);
-        deletePointCommand = new RelayCommand(DeleteSelectedPoints, () => selectedRows.Length != 0);
+        deletePointCommand = new RelayCommand(DeleteSelectedPoints, () => selectedRows.Any(row => !IsEditorRow(row)));
         ClearCommand = new RelayCommand(Clear);
         GeneratePointsCommand = new RelayCommand(GeneratePoints, () => requestGeneration is not null);
         importExcelCommand = CreateImportCommand(importExcel);
@@ -137,7 +136,6 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     public ICommand CalculateCommand => calculateCommand;
     public ICommand ClearCommand { get; }
-    public ICommand AddPointCommand => addPointCommand;
     public ICommand DeletePointCommand => deletePointCommand;
     public ICommand GeneratePointsCommand { get; }
     public ICommand ImportExcelCommand => importExcelCommand;
@@ -252,11 +250,13 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
     }
 
-    private void AddPoint()
+    private bool IsEditorRow(PointRowViewModel row) => ReferenceEquals(rowItems[^1], row);
+
+    internal void DiscardEmptyRow(PointRowViewModel row)
     {
-        if (FinishPointEdit())
+        if (!row.IsFilled)
         {
-            SetInputResult(points.AddRow());
+            points.RemoveRow(rowItems.IndexOf(row));
         }
     }
 
@@ -269,7 +269,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
         var selection = selectedRows.ToHashSet();
         int[] indices = rowItems.Select((row, index) => (row, index))
-            .Where(item => selection.Contains(item.row))
+            .Where(item => selection.Contains(item.row) && !IsEditorRow(item.row))
             .Select(item => item.index)
             .Reverse()
             .ToArray();
@@ -295,7 +295,6 @@ public sealed class MainViewModel : INotifyPropertyChanged
             removingSelection = false;
             RebuildRows();
             UpdatePointState();
-            addPointCommand.NotifyCanExecuteChanged();
         }
     }
 
@@ -409,7 +408,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
     }
 
-    private bool ConfirmReplacement() => points.Rows.Count == 0 || confirmReplacement?.Invoke() != false;
+    private bool ConfirmReplacement() => FilledPointCount == 0 || confirmReplacement?.Invoke() != false;
 
     private void Clear()
     {
@@ -473,7 +472,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
 
         UpdatePointState();
-        addPointCommand.NotifyCanExecuteChanged();
+        deletePointCommand.NotifyCanExecuteChanged();
     }
 
     private void RebuildRows()
@@ -506,7 +505,10 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         if (args.PropertyName is nameof(PointRowViewModel.X) or nameof(PointRowViewModel.Y))
         {
-            UpdatePointState();
+            if (!points.AppendEditorRowIfNeeded())
+            {
+                UpdatePointState();
+            }
         }
     }
 

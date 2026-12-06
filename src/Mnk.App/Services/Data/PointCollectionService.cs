@@ -10,7 +10,7 @@ namespace Mnk.App.Services.Data;
 
 public sealed class PointCollectionService
 {
-    private readonly PointRows rows = new();
+    private readonly PointRows rows = [new PointRow()];
 
     public PointCollectionService()
     {
@@ -21,20 +21,20 @@ public sealed class PointCollectionService
 
     public int FilledRowCount => rows.Count(row => !IsEmpty(row));
 
-    public InputValidationResult AddRow(string? x = null, string? y = null)
+    public bool AppendEditorRowIfNeeded()
     {
-        if (rows.Count == DataLimits.MaxPointCount)
+        if (IsEmpty(rows[^1]))
         {
-            return PointLimitExceeded();
+            return false;
         }
 
-        rows.Add(new PointRow(x, y));
-        return InputValidationResult.Success;
+        rows.Add(new PointRow());
+        return true;
     }
 
     public bool RemoveRow(int index)
     {
-        if (index < 0 || index >= rows.Count)
+        if (index < 0 || index >= rows.Count - 1)
         {
             return false;
         }
@@ -43,20 +43,7 @@ public sealed class PointCollectionService
         return true;
     }
 
-    public bool EditRow(int index, string? x, string? y)
-    {
-        if (index < 0 || index >= rows.Count)
-        {
-            return false;
-        }
-
-        PointRow row = rows[index];
-        row.X = x ?? string.Empty;
-        row.Y = y ?? string.Empty;
-        return true;
-    }
-
-    public void Clear() => rows.Clear();
+    public void Clear() => rows.ApplyBatch([], replace: true);
 
     public InputValidationResult CreateSnapshot(out IReadOnlyList<DataPoint> points)
     {
@@ -120,6 +107,7 @@ public sealed class PointCollectionService
         using var reader = new StringReader(text ?? string.Empty);
         var pending = new List<PointRow>();
         int lineNumber = 0;
+        int existingCount = FilledRowCount;
         while (reader.ReadLine() is { } line)
         {
             lineNumber++;
@@ -150,7 +138,7 @@ public sealed class PointCollectionService
                 return result;
             }
 
-            if (rows.Count + pending.Count >= DataLimits.MaxPointCount)
+            if (existingCount + pending.Count >= DataLimits.MaxPointCount)
             {
                 return PointLimitExceeded(lineNumber);
             }
@@ -205,11 +193,12 @@ public sealed class PointCollectionService
             if (replace)
             {
                 Items.Clear();
+                Items.Add(new PointRow());
             }
 
             foreach (PointRow row in batch)
             {
-                Items.Add(row);
+                Items.Insert(Items.Count - 1, row);
             }
 
             OnPropertyChanged(new PropertyChangedEventArgs(nameof(Count)));
@@ -224,6 +213,11 @@ public static class NumericInputParser
     private static readonly Regex NumberSyntax = new(
         @"\A[+-]?(?:[0-9]+(?:[.,][0-9]*)?|[.,][0-9]+)(?:[eE][+-]?[0-9]+)?\z",
         RegexOptions.NonBacktracking);
+
+    private static readonly Regex EditableDecimalSyntax = new(
+        @"\A[+-]?[0-9]*(?:[.,][0-9]*)?\z", RegexOptions.NonBacktracking);
+
+    public static bool IsEditableDecimal(string text) => EditableDecimalSyntax.IsMatch(text);
 
     public static bool TryParse(string? text, out double value)
     {

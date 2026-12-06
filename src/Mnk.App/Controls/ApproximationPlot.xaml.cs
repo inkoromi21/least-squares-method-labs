@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using Mnk.App.Controls.Plotting;
 using Mnk.App.Models;
 using Mnk.App.Services.Plotting;
@@ -18,6 +19,7 @@ public partial class ApproximationPlot : UserControl
     {
         InitializeComponent();
         presenter = new ScottPlotPresenter(PlotControl);
+        PlotControl.PreviewMouseWheel += OnPlotMouseWheel;
         PlotControl.Menu?.Clear();
         PlotControl.Menu?.Add("Сброс масштаба", _ => OnGraphViewResetRequested(this, EventArgs.Empty));
         Loaded += (_, _) =>
@@ -33,6 +35,14 @@ public partial class ApproximationPlot : UserControl
                 Attach(args.NewValue as MainViewModel);
             }
         };
+    }
+
+    private void OnPlotMouseWheel(object sender, MouseWheelEventArgs args)
+    {
+        double zoom = Math.Pow(1.15, args.Delta / 120.0);
+        PlotControl.Plot.Axes.Zoom(zoom, zoom);
+        PlotControl.Refresh();
+        args.Handled = true;
     }
 
     internal void Release()

@@ -33,19 +33,11 @@
           <Separator/>
           <MenuItem Header="Выход" Click="OnExit"/>
         </MenuItem>
-        <MenuItem Header="Данные">
-          <MenuItem Header="Добавить точку" Command="{Binding AddPointCommand}" InputGestureText="Insert"/>
-          <MenuItem Header="Удалить выбранные точки" Command="{Binding DeletePointCommand}" InputGestureText="Delete"/>
-          <MenuItem Header="Генерация точек" Command="{Binding GeneratePointsCommand}"/>
-          <Separator/>
-          <MenuItem Header="Рассчитать" Command="{Binding CalculateCommand}"/>
-          <MenuItem Header="Очистить" Command="{Binding ClearCommand}"/>
-        </MenuItem>
         <MenuItem Header="Справка">
           <MenuItem StaysOpenOnClick="True">
             <MenuItem.Header>
               <TextBlock>
-                <Run Text="Insert — добавить точку"/><LineBreak/>
+                <Run Text="Новая строка появляется при вводе координаты"/><LineBreak/>
                 <Run Text="Delete — удалить выбранные точки"/><LineBreak/>
                 <Run Text="Ctrl+V — вставить точки"/>
               </TextBlock>
@@ -83,10 +75,15 @@
                     EnableRowVirtualization="True" VirtualizingPanel.IsVirtualizing="True"
                     VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True"
                     ScrollViewer.VerticalScrollBarVisibility="Auto" SelectionChanged="OnPointSelectionChanged"
-                    PreviewKeyDown="OnPointGridKeyDown" AutomationProperties.Name="Исходные точки">
+                    VirtualizingPanel.ScrollUnit="Pixel" PreviewMouseWheel="OnPointGridMouseWheel"
+                    BeginningEdit="OnPointBeginningEdit" RowEditEnding="OnPointRowEditEnding"
+                    PreviewTextInput="OnPointPreviewTextInput" PreviewKeyDown="OnPointGridKeyDown"
+                    AutomationProperties.Name="Исходные точки">
+                  <DataGrid.Resources>
+                    <Style TargetType="ScrollBar" />
+                  </DataGrid.Resources>
                   <DataGrid.ContextMenu>
                     <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
-                      <MenuItem Header="Добавить точку" Command="{Binding AddPointCommand}"/>
                       <MenuItem Header="Удалить выбранные точки" Command="{Binding DeletePointCommand}"/>
                       <MenuItem Header="Вставить точки" Click="OnPastePoints" InputGestureText="Ctrl+V"/>
                     </ContextMenu>
@@ -259,7 +256,8 @@
         </Border>
       </Grid>
     </ScrollViewer>
-    <TextBlock x:Name="StatusText" Grid.Row="2" Margin="28,0,16,6"
-        TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" Visibility="Collapsed"/>
+    <TextBlock x:Name="StatusText" Grid.Row="2" Margin="28,0,16,6" MinHeight="20"
+        TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
+        AutomationProperties.LiveSetting="Polite"/>
   </Grid>
 </Window>

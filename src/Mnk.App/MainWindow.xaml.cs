@@ -3,8 +3,10 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Threading;
 using Microsoft.Win32;
 using Mnk.App.Models;
+using Mnk.App.Services.Data;
 using Mnk.App.Services.Import;
 using Mnk.App.ViewModels;
 using Mnk.App.Views;
@@ -19,6 +21,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        DataObject.AddPastingHandler(PointDataGrid, OnPointPasting);
         Rect workArea = SystemParameters.WorkArea;
         if (workArea.Width < MinWidth)
         {
@@ -79,20 +82,83 @@ public partial class MainWindow : Window
         {
             args.Handled = TryPastePoints(editing);
         }
-        else if (!editing && modifiers == ModifierKeys.None)
+        else if (!editing && args.Key == Key.Delete && modifiers == ModifierKeys.None
+            && viewModel.DeletePointCommand.CanExecute(null))
         {
-            ICommand? command = args.Key switch
-            {
-                Key.Insert => viewModel.AddPointCommand,
-                Key.Delete => viewModel.DeletePointCommand,
-                _ => null
-            };
-            if (command?.CanExecute(null) == true)
-            {
-                command.Execute(null);
-                args.Handled = true;
-            }
+            viewModel.DeletePointCommand.Execute(null);
+            args.Handled = true;
         }
+    }
+
+    private void OnPointBeginningEdit(object sender, DataGridBeginningEditEventArgs args)
+    {
+        if (args.Row.Item is PointRowViewModel { IsFilled: false }
+            && viewModel.FilledPointCount >= DataLimits.MaxPointCount)
+        {
+            args.Cancel = true;
+            ShowStatus($"Допустимо не более {DataLimits.MaxPointCount} точек.");
+        }
+    }
+
+    private void OnPointRowEditEnding(object sender, DataGridRowEditEndingEventArgs args)
+    {
+        if (args.Row.Item is PointRowViewModel row)
+        {
+            // Remove cleared rows after the DataGrid completes its edit transaction.
+            _ = Dispatcher.InvokeAsync(() => viewModel.DiscardEmptyRow(row), DispatcherPriority.Background);
+        }
+    }
+
+    private void OnPointPreviewTextInput(object sender, TextCompositionEventArgs args)
+    {
+        bool isCoordinate = PointDataGrid.CurrentColumn is { IsReadOnly: false };
+        if (isCoordinate && !AcceptPointText(Keyboard.FocusedElement as TextBox, args.Text))
+        {
+            args.Handled = true;
+        }
+    }
+
+    private void OnPointPasting(object sender, DataObjectPastingEventArgs args)
+    {
+        if (Keyboard.FocusedElement is TextBox editor
+            && (args.DataObject.GetData(DataFormats.UnicodeText) is not string text
+                || !AcceptPointText(editor, text)))
+        {
+            args.CancelCommand();
+        }
+    }
+
+    private bool AcceptPointText(TextBox? editor, string text)
+    {
+        string candidate = editor is null ? text : editor.Text
+            .Remove(editor.SelectionStart, editor.SelectionLength).Insert(editor.SelectionStart, text);
+        if (!NumericInputParser.IsEditableDecimal(candidate))
+        {
+            ShowStatus("Введите число. Для дробной части используйте точку или запятую.");
+            return false;
+        }
+
+        UpdateStatus();
+        return true;
+    }
+
+    private void OnPointGridMouseWheel(object sender, MouseWheelEventArgs args)
+    {
+        // Find the table's own viewport rather than the surrounding sidebar.
+        if (PointDataGrid.Template.FindName("DG_ScrollViewer", PointDataGrid) is not ScrollViewer tableScroll
+            || tableScroll.ScrollableHeight == 0)
+        {
+            return;
+        }
+
+        double offset = tableScroll.VerticalOffset - args.Delta / 120.0 * PointDataGrid.RowHeight * 3;
+        double target = Math.Clamp(offset, 0, tableScroll.ScrollableHeight);
+        if (target != tableScroll.VerticalOffset)
+        {
+            tableScroll.ScrollToVerticalOffset(target);
+        }
+
+        args.Handled = true;
     }
 
     private void OnPastePoints(object sender, RoutedEventArgs args) => TryPastePoints(editing: false);
@@ -194,7 +260,6 @@ public partial class MainWindow : Window
     private void ShowStatus(string? text)
     {
         StatusText.Text = text ?? string.Empty;
-        StatusText.Visibility = text is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     internal static string FormatLocation(string message, int? rowNumber, string? column)
