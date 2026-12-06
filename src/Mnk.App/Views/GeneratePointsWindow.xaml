@@ -1,0 +1,56 @@
+<Window x:Class="Mnk.App.Views.GeneratePointsWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Генерация точек" Width="460" SizeToContent="Height" ResizeMode="NoResize"
+    WindowStartupLocation="CenterOwner" ShowInTaskbar="False" FocusManager.FocusedElement="{Binding ElementName=CountText}"
+    Background="{StaticResource WindowBackgroundBrush}" Foreground="{StaticResource TextBrush}"
+    Style="{StaticResource WindowTypography}" UseLayoutRounding="True">
+  <Grid Margin="24">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+      <StackPanel>
+        <TextBlock Text="Генерация точек" Style="{StaticResource ParametersHeading}" Margin="0,0,0,12"/>
+        <Label Content="Количество точек" Target="{Binding ElementName=CountText}"/>
+        <TextBox x:Name="CountText" Text="10" Height="40" Margin="0,0,0,12"/>
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="12"/>
+            <ColumnDefinition Width="*"/>
+          </Grid.ColumnDefinitions>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="12"/>
+            <RowDefinition Height="Auto"/>
+          </Grid.RowDefinitions>
+          <StackPanel>
+            <Label Content="Минимальный X" Target="{Binding ElementName=MinXText}"/>
+            <TextBox x:Name="MinXText" Text="-10" Height="40"/>
+          </StackPanel>
+          <StackPanel Grid.Column="2">
+            <Label Content="Максимальный X" Target="{Binding ElementName=MaxXText}"/>
+            <TextBox x:Name="MaxXText" Text="10" Height="40"/>
+          </StackPanel>
+          <StackPanel Grid.Row="2">
+            <Label Content="Минимальный Y" Target="{Binding ElementName=MinYText}"/>
+            <TextBox x:Name="MinYText" Text="-10" Height="40"/>
+          </StackPanel>
+          <StackPanel Grid.Row="2" Grid.Column="2">
+            <Label Content="Максимальный Y" Target="{Binding ElementName=MaxYText}"/>
+            <TextBox x:Name="MaxYText" Text="10" Height="40"/>
+          </StackPanel>
+        </Grid>
+        <TextBlock x:Name="ErrorText" Foreground="{StaticResource PointErrorBorderBrush}" TextWrapping="Wrap" Margin="0,8,0,0"
+            AutomationProperties.LiveSetting="Polite" Visibility="Collapsed"/>
+      </StackPanel>
+    </ScrollViewer>
+    <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+      <Button Content="Сгенерировать" Style="{StaticResource PrimaryButton}" Height="44"
+          IsDefault="True" Click="OnGenerate" Margin="0,0,12,0"/>
+      <Button Content="Отмена" Height="44" IsCancel="True"/>
+    </StackPanel>
+  </Grid>
+</Window>

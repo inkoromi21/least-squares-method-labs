@@ -1,0 +1,265 @@
+<Window x:Class="Mnk.App.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="clr-namespace:Mnk.App.Controls"
+    Title="Метод наименьших квадратов" Height="875" Width="1382"
+    MinHeight="520" MinWidth="960" WindowStartupLocation="CenterScreen"
+    Background="{StaticResource WindowBackgroundBrush}" Foreground="{StaticResource TextBrush}"
+    Style="{StaticResource WindowTypography}" UseLayoutRounding="True">
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+    <Border BorderThickness="0,0,0,1" BorderBrush="{StaticResource PanelBorderBrush}"
+        Background="{StaticResource SurfaceBrush}">
+      <Menu MinHeight="32.33" Padding="22,0,0,0" Background="Transparent" FontSize="15">
+        <Menu.Resources>
+          <Style TargetType="MenuItem">
+            <Style.Triggers>
+              <Trigger Property="Role" Value="TopLevelHeader">
+                <Setter Property="Margin" Value="0,0,12,0"/>
+              </Trigger>
+              <Trigger Property="Role" Value="TopLevelItem">
+                <Setter Property="Margin" Value="0,0,12,0"/>
+              </Trigger>
+            </Style.Triggers>
+          </Style>
+        </Menu.Resources>
+        <MenuItem Header="Файл">
+          <MenuItem Header="Импорт из Excel" Command="{Binding ImportExcelCommand}"/>
+          <MenuItem Header="Импорт из Google Таблиц" Command="{Binding ImportGoogleSheetsCommand}"/>
+          <Separator/>
+          <MenuItem Header="Выход" Click="OnExit"/>
+        </MenuItem>
+        <MenuItem Header="Данные">
+          <MenuItem Header="Добавить точку" Command="{Binding AddPointCommand}" InputGestureText="Insert"/>
+          <MenuItem Header="Удалить выбранные точки" Command="{Binding DeletePointCommand}" InputGestureText="Delete"/>
+          <MenuItem Header="Генерация точек" Command="{Binding GeneratePointsCommand}"/>
+          <Separator/>
+          <MenuItem Header="Рассчитать" Command="{Binding CalculateCommand}"/>
+          <MenuItem Header="Очистить" Command="{Binding ClearCommand}"/>
+        </MenuItem>
+        <MenuItem Header="Справка">
+          <MenuItem StaysOpenOnClick="True">
+            <MenuItem.Header>
+              <TextBlock>
+                <Run Text="Insert — добавить точку"/><LineBreak/>
+                <Run Text="Delete — удалить выбранные точки"/><LineBreak/>
+                <Run Text="Ctrl+V — вставить точки"/>
+              </TextBlock>
+            </MenuItem.Header>
+          </MenuItem>
+        </MenuItem>
+      </Menu>
+    </Border>
+    <ScrollViewer Grid.Row="1" x:Name="workspaceView" VerticalScrollBarVisibility="Disabled"
+        HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"
+        VerticalContentAlignment="Stretch" Focusable="False">
+      <Grid MinWidth="900" Margin="28,14.67,16,15.33">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="337.33"/>
+          <ColumnDefinition Width="14.67"/>
+          <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        <Border Grid.Column="1" HorizontalAlignment="Left" BorderThickness="1,0,0,0"
+            BorderBrush="{StaticResource SidebarRailBrush}" IsHitTestVisible="False"/>
+        <ScrollViewer x:Name="sidebarView" VerticalScrollBarVisibility="Auto"
+            HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
+          <ScrollViewer.Resources>
+            <Style TargetType="ScrollBar" BasedOn="{StaticResource SidebarScrollBar}"/>
+          </ScrollViewer.Resources>
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" MaxWidth="320"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel x:Name="sidebarContent">
+              <TextBlock Text="Исходные данные" Style="{StaticResource ParametersHeading}" Margin="0,0,0,2"/>
+              <Border Style="{StaticResource PointTableFrame}">
+                <DataGrid x:Name="PointDataGrid" Style="{StaticResource PointTable}" ItemsSource="{Binding Rows}"
+                    AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                    CanUserSortColumns="False" HeadersVisibility="Column" SelectionMode="Extended" SelectionUnit="FullRow"
+                    EnableRowVirtualization="True" VirtualizingPanel.IsVirtualizing="True"
+                    VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True"
+                    ScrollViewer.VerticalScrollBarVisibility="Auto" SelectionChanged="OnPointSelectionChanged"
+                    PreviewKeyDown="OnPointGridKeyDown" AutomationProperties.Name="Исходные точки">
+                  <DataGrid.ContextMenu>
+                    <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                      <MenuItem Header="Добавить точку" Command="{Binding AddPointCommand}"/>
+                      <MenuItem Header="Удалить выбранные точки" Command="{Binding DeletePointCommand}"/>
+                      <MenuItem Header="Вставить точки" Click="OnPastePoints" InputGestureText="Ctrl+V"/>
+                    </ContextMenu>
+                  </DataGrid.ContextMenu>
+                  <DataGrid.Columns>
+                    <DataGridTextColumn Header="№" Width="46.67" IsReadOnly="True"
+                        ElementStyle="{StaticResource PointNumberText}" Binding="{Binding RowNumber, Mode=OneWay}"/>
+                    <DataGridTextColumn Header="X" Width="*" ElementStyle="{StaticResource PointCellText}"
+                        Binding="{Binding X, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                        CellStyle="{StaticResource PointXCell}" EditingElementStyle="{StaticResource CoordinateEditor}"/>
+                    <DataGridTextColumn Header="Y" Width="*" ElementStyle="{StaticResource PointCellText}"
+                        Binding="{Binding Y, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                        CellStyle="{StaticResource PointYCell}" EditingElementStyle="{StaticResource CoordinateEditor}"/>
+                  </DataGrid.Columns>
+                </DataGrid>
+              </Border>
+              <TextBlock Text="{Binding FilledPointCount, StringFormat='Количество точек: {0}'}"
+                  Style="{StaticResource PointCountText}" Margin="0,0,0,4"/>
+              <Grid Margin="0,0,0,4">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="9.33"/>
+                  <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Button Content="Генерация точек" Command="{Binding GeneratePointsCommand}"
+                    Style="{StaticResource SidebarButton}"/>
+                <Button Grid.Column="2" Content="Импорт данных ▾" Click="OnOpenImportMenu"
+                    Style="{StaticResource SidebarButton}">
+                  <Button.ContextMenu>
+                    <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                      <MenuItem Header="Импорт из Excel" Command="{Binding ImportExcelCommand}"/>
+                      <MenuItem Header="Импорт из Google Таблиц" Command="{Binding ImportGoogleSheetsCommand}"/>
+                    </ContextMenu>
+                  </Button.ContextMenu>
+                </Button>
+              </Grid>
+              <Label Content="Знаков после запятой (0–15)" Target="{Binding ElementName=digitsText}"
+                  FontSize="15.33" Foreground="{StaticResource TextBrush}" Margin="0,0,0,4"/>
+              <TextBox x:Name="digitsText" Text="{Binding DecimalPlacesText, UpdateSourceTrigger=PropertyChanged}"
+                  Style="{StaticResource DecimalPlacesInput}" Margin="0,0,0,9.33"
+                  ToolTip="{Binding PrecisionError}"
+                  AutomationProperties.Name="Количество знаков после запятой"/>
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="9.33"/>
+                  <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Button x:Name="solveButton" Content="Рассчитать" Style="{StaticResource SidebarPrimaryButton}"
+                    Command="{Binding CalculateCommand}"/>
+                <Button x:Name="clearButton" Grid.Column="2" Content="Очистить" Style="{StaticResource SidebarButton}"
+                    Command="{Binding ClearCommand}"/>
+              </Grid>
+              <TextBlock Text="Результаты" Style="{StaticResource ResultsHeading}" Margin="0,5,0,6"/>
+              <StackPanel x:Name="mainResultsPanel">
+                <Border Style="{StaticResource ResultCard}">
+                  <StackPanel>
+                    <DockPanel Style="{StaticResource ResultCardHeading}">
+                      <Ellipse Style="{StaticResource ResultMarker}" Fill="{StaticResource LinearPlotBrush}"/>
+                      <TextBlock Text="Линейная" Style="{StaticResource ResultTitle}"/>
+                    </DockPanel>
+                    <TextBlock x:Name="linearResult" Text="{Binding LinearResult.DisplayText,
+                        FallbackValue='Результат не получен', TargetNullValue='Результат не получен'}"
+                        Style="{StaticResource ResultEquation}"/>
+                  </StackPanel>
+                </Border>
+                <Border Style="{StaticResource ResultCard}">
+                  <StackPanel>
+                    <DockPanel Style="{StaticResource ResultCardHeading}">
+                      <Ellipse Style="{StaticResource ResultMarker}" Fill="{StaticResource QuadraticPlotBrush}"/>
+                      <TextBlock Text="Квадратичная" Style="{StaticResource ResultTitle}"/>
+                    </DockPanel>
+                    <TextBlock x:Name="quadraticResult" Text="{Binding QuadraticResult.DisplayText,
+                        FallbackValue='Результат не получен', TargetNullValue='Результат не получен'}"
+                        Style="{StaticResource ResultEquation}"/>
+                  </StackPanel>
+                </Border>
+                <Border Style="{StaticResource ResultCard}">
+                  <StackPanel>
+                    <DockPanel Style="{StaticResource ResultCardHeading}">
+                      <Ellipse Style="{StaticResource ResultMarker}" Fill="{StaticResource CubicPlotBrush}"/>
+                      <TextBlock Text="Кубическая" Style="{StaticResource ResultTitle}"/>
+                    </DockPanel>
+                    <TextBlock x:Name="cubicResult" Text="{Binding CubicResult.DisplayText,
+                        FallbackValue='Результат не получен', TargetNullValue='Результат не получен'}"
+                        Style="{StaticResource ResultEquation}"/>
+                  </StackPanel>
+                </Border>
+                <Border Style="{StaticResource ResultCard}" Margin="0">
+                  <StackPanel>
+                    <DockPanel Style="{StaticResource ResultCardHeading}">
+                      <Ellipse Style="{StaticResource ResultMarker}" Fill="{StaticResource ExponentialPlotBrush}"/>
+                      <TextBlock Text="Экспоненциальная" Style="{StaticResource ResultTitle}"/>
+                    </DockPanel>
+                    <TextBlock x:Name="exponentialResult" Text="{Binding ExponentialResult.DisplayText,
+                        FallbackValue='Результат не получен', TargetNullValue='Результат не получен'}"
+                        Style="{StaticResource ResultEquation}"/>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+            </StackPanel>
+          </Grid>
+        </ScrollViewer>
+        <Border Grid.Column="2" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource PlotBorderBrush}"
+            BorderThickness="1" CornerRadius="6" Padding="11,8.33,11,15.67">
+          <Grid>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition Height="*"/>
+              <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <Grid Margin="9,0,5.33,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="35*" MinWidth="156"/>
+                <ColumnDefinition Width="65*" MinWidth="130"/>
+                <ColumnDefinition Width="Auto"/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Аппроксимация" FontSize="19" FontWeight="SemiBold" VerticalAlignment="Center"/>
+              <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <Ellipse Width="8" Height="8" Margin="0,0,5,0" Fill="{StaticResource ObservationsPlotBrush}"/>
+                <TextBlock Text="Исходные точки" FontSize="14.67"/>
+              </StackPanel>
+              <Button Grid.Column="2" Width="144" Height="26.67" Padding="4,2" FontSize="15"
+                  VerticalAlignment="Center" Content="Сброс масштаба" Command="{Binding ResetGraphViewCommand}"/>
+            </Grid>
+            <controls:ApproximationPlot Grid.Row="1" x:Name="approximationPlot" Margin="18,2,8,0"/>
+            <Border Grid.Row="2" BorderBrush="{StaticResource PlotDividerBrush}" BorderThickness="0,1,0,0"
+                Padding="3,12.33,4,0">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="8"/>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="8"/>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="8"/>
+                  <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <ToggleButton x:Name="linearPlot" Command="{Binding ToggleLinearCommand}"
+                    IsChecked="{Binding IsLinearVisible, Mode=OneWay}"
+                    IsEnabled="{Binding LinearResult.HasModel, FallbackValue=False, TargetNullValue=False}"
+                    Style="{StaticResource PlotSwitch}"
+                    Foreground="{StaticResource LinearPlotBrush}" AutomationProperties.Name="Линейная функция">
+                  <TextBlock Text="Линейная" TextWrapping="Wrap"/>
+                </ToggleButton>
+                <ToggleButton Grid.Column="2" x:Name="quadraticPlot" Command="{Binding ToggleQuadraticCommand}"
+                    IsChecked="{Binding IsQuadraticVisible, Mode=OneWay}"
+                    IsEnabled="{Binding QuadraticResult.HasModel, FallbackValue=False, TargetNullValue=False}"
+                    Style="{StaticResource PlotSwitch}"
+                    Foreground="{StaticResource QuadraticPlotBrush}" AutomationProperties.Name="Квадратичная функция">
+                  <TextBlock Text="Квадратичная" TextWrapping="Wrap"/>
+                </ToggleButton>
+                <ToggleButton Grid.Column="4" x:Name="cubicPlot" Command="{Binding ToggleCubicCommand}"
+                    IsChecked="{Binding IsCubicVisible, Mode=OneWay}"
+                    IsEnabled="{Binding CubicResult.HasModel, FallbackValue=False, TargetNullValue=False}"
+                    Style="{StaticResource PlotSwitch}"
+                    Foreground="{StaticResource CubicPlotBrush}" AutomationProperties.Name="Кубическая функция">
+                  <TextBlock Text="Кубическая" TextWrapping="Wrap"/>
+                </ToggleButton>
+                <ToggleButton Grid.Column="6" x:Name="exponentialPlot" Command="{Binding ToggleExponentialCommand}"
+                    IsChecked="{Binding IsExponentialVisible, Mode=OneWay}"
+                    IsEnabled="{Binding ExponentialResult.HasModel, FallbackValue=False, TargetNullValue=False}"
+                    Style="{StaticResource PlotSwitch}"
+                    Foreground="{StaticResource ExponentialPlotBrush}" AutomationProperties.Name="Экспоненциальная функция">
+                  <TextBlock Text="Экспоненциальная" TextWrapping="Wrap"/>
+                </ToggleButton>
+              </Grid>
+            </Border>
+          </Grid>
+        </Border>
+      </Grid>
+    </ScrollViewer>
+    <TextBlock x:Name="StatusText" Grid.Row="2" Margin="28,0,16,6"
+        TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" Visibility="Collapsed"/>
+  </Grid>
+</Window>
